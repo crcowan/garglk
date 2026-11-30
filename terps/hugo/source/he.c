@@ -14,6 +14,11 @@
 */
 
 #include "heheader.h"
+#include "fab_telemetry.h"
+
+uint32_t fab_hugo_restart_epoch = 0;
+uint32_t fab_hugo_restore_epoch = 0;
+uint32_t fab_hugo_undo_epoch = 0;
 
 /* Library/engine globals */
 const int object = 0;
@@ -165,3 +170,30 @@ void MakeProgramPath(char *path)
 	hugo_makepath(program_path, drive, dir, "", "");
 #endif
 }
+
+#if defined(GLK)
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+	if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+		return 0;
+
+	out->capabilities = FAB_CAP_EPOCH_COUNTS;
+	out->restart_epoch = fab_hugo_restart_epoch;
+	out->restore_epoch = fab_hugo_restore_epoch;
+	out->undo_epoch = fab_hugo_undo_epoch;
+	out->room_id = -1;
+	out->room_key[0] = '\0';
+	out->room_name[0] = '\0';
+	out->exits_hint[0] = '\0';
+
+	int loc_obj = var[location];
+	if (loc_obj >= 0 && loc_obj < objects)
+	{
+		out->capabilities |= FAB_CAP_ROOM_ID;
+		out->room_id = (int32_t)loc_obj;
+		snprintf(out->room_key, sizeof(out->room_key), "hugo:%d", loc_obj);
+	}
+	return 1;
+}
+#endif

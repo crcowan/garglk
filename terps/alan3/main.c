@@ -41,6 +41,9 @@
 #include "alan.version.h"
 
 
+#include <stdint.h>
+#include "fab_telemetry.h"
+
 #ifdef HAVE_GLK
 #include "glk.h"
 #include "glkio.h"
@@ -795,6 +798,10 @@ static void moveActor(int theActor)
 #define RESTARTED (setjmp(restartLabel) != NO_JUMP_RETURN)
 #define ERROR_RETURNED (setjmp(returnLabel) != NO_JUMP_RETURN)
 
+static uint32_t fab_alan3_restart_epoch = 0;
+extern uint32_t fab_alan3_restore_epoch;
+extern uint32_t fab_alan3_undo_epoch;
+
 /*======================================================================*/
 void run(void)
 {
@@ -805,6 +812,7 @@ void run(void)
     load();			/* Load program */
 
     if (RESTARTED) {
+        fab_alan3_restart_epoch++;
         deleteStack(theStack);
     }
 
@@ -867,4 +875,30 @@ void run(void)
                 }
         }
     }
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+    if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+        return 0;
+
+    out->capabilities = FAB_CAP_EPOCH_COUNTS;
+    out->restart_epoch = fab_alan3_restart_epoch;
+    out->restore_epoch = fab_alan3_restore_epoch;
+    out->undo_epoch = fab_alan3_undo_epoch;
+    out->room_id = -1;
+    out->room_key[0] = '\0';
+    out->room_name[0] = '\0';
+    out->exits_hint[0] = '\0';
+
+    if (header != NULL && admin != NULL && instances != NULL && header->theHero > 0) {
+        int loc_id = (int)where(header->theHero, TRUE);
+        if (loc_id > 0 && isALocation(loc_id)) {
+            out->capabilities |= FAB_CAP_ROOM_ID;
+            out->room_id = (int32_t)loc_id;
+            snprintf(out->room_key, sizeof(out->room_key), "alan3:%d", loc_id);
+        }
+    }
+    return 1;
 }

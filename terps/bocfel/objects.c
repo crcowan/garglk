@@ -446,3 +446,59 @@ void zprint_obj(void)
 
   print_object(zargs[0], NULL);
 }
+
+static char *fab_obj_buf = NULL;
+static size_t fab_obj_cap = 0;
+static size_t fab_obj_len = 0;
+
+static void fab_obj_putc(uint8_t c)
+{
+  if(fab_obj_buf == NULL || fab_obj_len + 1 >= fab_obj_cap) return;
+  if(c >= 0x20 && c != 0x7f)
+  {
+    fab_obj_buf[fab_obj_len++] = (char)c;
+  }
+}
+
+bool bocfel_read_object_name_safe(uint16_t obj, char *buf, size_t buf_len)
+{
+  uint32_t base = header.objects;
+  uint32_t obj_addr;
+  uint32_t prop_addr;
+  uint8_t name_words;
+
+  if(buf != NULL && buf_len > 0) buf[0] = '\0';
+  if(memory == NULL || obj == 0 || base < 64U) return false;
+
+  if(zversion <= 3)
+  {
+    if(obj > 255U) return false;
+    obj_addr = base + (31U * 2U) + (9U * ((uint32_t)obj - 1U));
+    if(obj_addr + 9U > (uint32_t)header.static_start) return false;
+  }
+  else
+  {
+    obj_addr = base + (63U * 2U) + (14U * ((uint32_t)obj - 1U));
+    if(obj_addr + 14U > (uint32_t)header.static_start) return false;
+  }
+
+  prop_addr = ((uint32_t)memory[obj_addr + OFFSET_PROP] << 8) | memory[obj_addr + OFFSET_PROP + 1U];
+  if(prop_addr == 0 || prop_addr + 1U >= memory_size) return false;
+
+  name_words = memory[prop_addr];
+  if(name_words == 0) return false;
+  if(prop_addr + 1U + ((uint32_t)name_words * 2U) > memory_size) return false;
+  /* Validate Z-string terminator bit on the final word before decoding */
+  if((memory[prop_addr + 1U + (((uint32_t)name_words - 1U) * 2U)] & 0x80U) == 0) return false;
+
+  if(buf == NULL || buf_len == 0) return true;
+
+  fab_obj_buf = buf;
+  fab_obj_cap = buf_len;
+  fab_obj_len = 0;
+  print_handler(prop_addr + 1U, fab_obj_putc);
+  fab_obj_buf[fab_obj_len] = '\0';
+  fab_obj_buf = NULL;
+  fab_obj_cap = 0;
+  return fab_obj_len > 0;
+}

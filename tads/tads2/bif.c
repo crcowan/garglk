@@ -27,7 +27,12 @@ Modified
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include <stdint.h>
 #include <time.h>
+
+extern uint32_t fab_tads_restart_epoch;
+extern uint32_t fab_tads_restore_epoch;
+extern uint32_t fab_tads_undo_epoch;
 #include "os.h"
 #include "std.h"
 #include "bif.h"
@@ -349,6 +354,7 @@ void bifrso(bifcxdef *ctx, int argc)
 
     /* try restoring the file */
     err = fiorso(vctx, buf);
+    if (err == 0) fab_tads_restore_epoch++;
 
     /* blow away all undo records */
     objulose(vctx->voccxundo);
@@ -413,6 +419,7 @@ void bifres(bifcxdef *ctx, int argc)
     if (fn != MCMONINV) runfn(ctx->bifcxrun, fn, 1);
 
     /* restart the game */
+    fab_tads_restart_epoch++;
     errsig(ctx->bifcxerr, ERR_RUNRESTART);
 }
 
@@ -1548,6 +1555,7 @@ void bifund(bifcxdef *ctx, int argc)
         {
             objundo(mcx, ucx);         /* try to undo to previous savepoint */
             undone = TRUE;                       /* looks like we succeeded */
+            fab_tads_undo_epoch++;
         }
         else
             undone = FALSE;                  /* no undo context; can't undo */

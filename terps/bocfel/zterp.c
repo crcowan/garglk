@@ -37,12 +37,18 @@
 #include "screen.h"
 #include "sound.h"
 #include "stack.h"
+#include "objects.h"
 #include "unicode.h"
 #include "util.h"
 
 #ifdef ZTERP_GLK
 #include <glk.h>
+#include "fab_telemetry.h"
 #endif
+
+uint32_t fab_bocfel_restart_epoch = 0;
+uint32_t fab_bocfel_restore_epoch = 0;
+uint32_t fab_bocfel_undo_epoch = 0;
 
 #define MAX_LINE	2048
 #define MAX_PATH	4096
@@ -710,6 +716,8 @@ void zrestart(void)
   /* §6.1.3: Flags2 is preserved on a restart. */
   uint16_t flags2 = word(0x10);
 
+  fab_bocfel_restart_epoch++;
+
   process_story();
 
   store_word(0x10, flags2);
@@ -986,3 +994,44 @@ int main(int argc, char **argv)
     process_instructions();
   }
 }
+
+#ifdef ZTERP_GLK
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+  if(out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+  {
+    return 0;
+  }
+
+  out->capabilities = FAB_CAP_EPOCH_COUNTS;
+  out->restart_epoch = fab_bocfel_restart_epoch;
+  out->restore_epoch = fab_bocfel_restore_epoch;
+  out->undo_epoch = fab_bocfel_undo_epoch;
+  out->room_id = -1;
+  out->room_key[0] = '\0';
+  out->room_name[0] = '\0';
+  out->exits_hint[0] = '\0';
+
+  if(memory != NULL && header.static_start >= 64U && (uint32_t)header.globals + 2U <= header.static_start)
+  {
+    uint16_t g0 = ((uint16_t)memory[header.globals] << 8) | memory[header.globals + 1U];
+    char name_buf[FAB_TELEMETRY_ROOM_NAME_MAX];
+    name_buf[0] = '\0';
+    bool has_obj_name = bocfel_read_object_name_safe(g0, name_buf, sizeof(name_buf));
+    if(g0 > 0 && ((zversion <= 3 && bocfel_read_object_name_safe(g0, NULL, 0)) || has_obj_name))
+    {
+      out->capabilities |= FAB_CAP_ROOM_ID;
+      out->room_id = (int32_t)g0;
+      snprintf(out->room_key, sizeof(out->room_key), "z:%u", (unsigned)g0);
+      if(has_obj_name && name_buf[0] != '\0')
+      {
+        out->capabilities |= FAB_CAP_ROOM_NAME;
+        snprintf(out->room_name, sizeof(out->room_name), "%s", name_buf);
+      }
+    }
+  }
+
+  return 1;
+}
+#endif

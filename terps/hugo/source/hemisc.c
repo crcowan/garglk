@@ -24,7 +24,10 @@
 */
 
 
+#include <stdint.h>
 #include "heheader.h"
+
+extern uint32_t fab_hugo_undo_epoch;
 
 
 void Banner(void);                      	/* from he.c */
@@ -2642,6 +2645,7 @@ CheckUndoFailed:
 	game_reset = true;
 
 	undoptr++;
+	fab_hugo_undo_epoch++;
 	return 1;
 }
 

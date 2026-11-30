@@ -28,7 +28,12 @@
 
 #include "os.h"
 #include "glk.h"
+#include "fab_telemetry.h"
 #include <android/log.h>
+
+extern uint32_t fab_tads_restart_epoch;
+extern uint32_t fab_tads_restore_epoch;
+extern uint32_t fab_tads_undo_epoch;
 
 //#define DEBUG_TADS
 
@@ -1539,5 +1544,21 @@ void os_banner_end_html(void *banner_handle) {
 
 void os_banner_goto(void *banner_handle, int row, int col) {
   tadsban_goto(banner_handle, row, col);
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out) {
+  if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry)) {
+    return 0;
+  }
+  out->capabilities = FAB_CAP_EPOCH_COUNTS;
+  out->restart_epoch = fab_tads_restart_epoch;
+  out->restore_epoch = fab_tads_restore_epoch;
+  out->undo_epoch = fab_tads_undo_epoch;
+  out->room_id = -1;
+  out->room_key[0] = '\0';
+  out->room_name[0] = '\0';
+  out->exits_hint[0] = '\0';
+  return 1;
 }
 

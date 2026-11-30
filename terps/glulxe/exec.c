@@ -3,9 +3,17 @@
     http://eblong.com/zarf/glulx/index.html
 */
 
+#include <string.h>
+#include <stdio.h>
+
 #include "glk.h"
+#include "fab_telemetry.h"
 #include "glulxe.h"
 #include "opcodes.h"
+
+static uint32_t fab_glulxe_restart_epoch = 0;
+static uint32_t fab_glulxe_restore_epoch = 0;
+static uint32_t fab_glulxe_undo_epoch = 0;
 
 #ifdef FLOAT_SUPPORT
 #include <math.h>
@@ -665,6 +673,7 @@ void execute_loop()
 
       case op_restart:
         profile_fail("restart");
+        fab_glulxe_restart_epoch++;
         vm_restart();
         break;
 
@@ -688,6 +697,7 @@ void execute_loop()
       case op_restore:
         value = perform_restore(find_stream_by_id(inst[0].value), FALSE);
         if (value == 0) {
+          fab_glulxe_restore_epoch++;
           /* We've succeeded, and the stack now contains the callstub
              saved during saveundo. Ignore this opcode's operand. */
           value = -1;
@@ -709,6 +719,7 @@ void execute_loop()
       case op_restoreundo:
         value = perform_restoreundo();
         if (value == 0) {
+          fab_glulxe_undo_epoch++;
           /* We've succeeded, and the stack now contains the callstub
              saved during saveundo. Ignore this opcode's operand. */
           value = -1;
@@ -1053,4 +1064,20 @@ void execute_loop()
 #if VM_DEBUGGER
   debugger_handle_quit();
 #endif /* VM_DEBUGGER */
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+  if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+    return 0;
+  out->capabilities = FAB_CAP_EPOCH_COUNTS;
+  out->restart_epoch = fab_glulxe_restart_epoch;
+  out->restore_epoch = fab_glulxe_restore_epoch;
+  out->undo_epoch = fab_glulxe_undo_epoch;
+  out->room_id = -1;
+  out->room_key[0] = '\0';
+  out->room_name[0] = '\0';
+  out->exits_hint[0] = '\0';
+  return 1;
 }

@@ -265,6 +265,11 @@
 #include <stdarg.h>
 #include <time.h>
 #include "defs.h"
+#include "fab_telemetry.h"
+
+static uint32_t fab_magnetic_restart_epoch = 0;
+static uint32_t fab_magnetic_restore_epoch = 0;
+static uint32_t fab_magnetic_undo_epoch = 0;
 
 #if defined(__MSDOS__) && defined(__BORLANDC__)
 
@@ -664,10 +669,12 @@ type8 ms_init(type8s * name, type8s * gfxname, type8s * hntname, type8s * sndnam
 		if (!restart)
 			return 0;
 		else
+		if (restart && code)
 		{
 			memcpy(code, restart, undo_size);
 			undo_stat[0] = undo_stat[1] = 0;
 			ms_showpic(0, 0);
+			fab_magnetic_restart_epoch++;
 		}
 	}
 	else
@@ -2864,7 +2871,10 @@ void do_line_a(void)
 		else
 		{
 			if ((l1c = ms_undo()) != 0)
+			{
+				fab_magnetic_undo_epoch++;
 				output_text(undo_ok);
+			}
 			else
 				output_text(undo_fail);
 			if (!l1c)
@@ -2955,7 +2965,10 @@ void do_line_a(void)
 				if (!(l1c = ms_getchar(1)))
 				{
 					if ((l1c = ms_undo()) != 0)
+					{
+						fab_magnetic_undo_epoch++;
 						output_text(undo_ok);
+					}
 					else
 						output_text(undo_fail);
 					if (!l1c)
@@ -3111,10 +3124,16 @@ void do_line_a(void)
 			break;
 
 		case 24: /* D7=Load_(filename A0) D1 bytes starting from A1  A0F5 */
+		{
+			type8 load_rc;
 			str = (version < 4) ? (type8s*)effective(read_reg(8 + 0, 1)) : 0;
-			write_reg(7, 0, ms_load_file(str, effective(read_reg(8 + 1, 1)),
-				(type16)read_reg(1, 1)));
+			load_rc = ms_load_file(str, effective(read_reg(8 + 1, 1)),
+				(type16)read_reg(1, 1));
+			if (load_rc == 0)
+				fab_magnetic_restore_epoch++;
+			write_reg(7, 0, load_rc);
 			break;
+		}
 
 		case 25: /* D1=Random(0..D1-1) [3748] A0F6 */
 			l1c = (type8)read_reg(1, 0);
@@ -4311,4 +4330,20 @@ type8 ms_rungame(void)
 	fprintf(dbg_log, "\n");
 #endif
 	return running;
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+	if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+		return 0;
+	out->capabilities = FAB_CAP_EPOCH_COUNTS;
+	out->restart_epoch = fab_magnetic_restart_epoch;
+	out->restore_epoch = fab_magnetic_restore_epoch;
+	out->undo_epoch = fab_magnetic_undo_epoch;
+	out->room_id = -1;
+	out->room_key[0] = '\0';
+	out->room_name[0] = '\0';
+	out->exits_hint[0] = '\0';
+	return 1;
 }

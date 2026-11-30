@@ -5,9 +5,14 @@
         All rights reserved
 */
 
+#include <stdio.h>
 #include "header.h"
 #include "advint.h"
 #include "advdbs.h"
+#include "fab_telemetry.h"
+
+static uint32_t fab_advsys_restart_epoch = 0;
+static uint32_t fab_advsys_restore_epoch = 0;
 
 /* external variables */
 extern char line[];
@@ -248,9 +253,12 @@ void exe_one()
     case OP_RESTORE:
                 if ((*sp = db_restore()) == NIL)  // VB: added if
                    trm_str("Sorry, I couldn't restore from this file.\n");
+                else
+                   fab_advsys_restore_epoch++;
                 break;
     case OP_RESTART:
                 *sp = db_restart();
+                fab_advsys_restart_epoch++;
                 break;
     case OP_RAND:
                 *sp = getrand(*sp);
@@ -349,5 +357,21 @@ int getrand(int n)
 void setrand(long n)
 {
     rseed = n;
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+    if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+        return 0;
+    out->capabilities = FAB_CAP_EPOCH_COUNTS;
+    out->restart_epoch = fab_advsys_restart_epoch;
+    out->restore_epoch = fab_advsys_restore_epoch;
+    out->undo_epoch = 0;
+    out->room_id = -1;
+    out->room_key[0] = '\0';
+    out->room_name[0] = '\0';
+    out->exits_hint[0] = '\0';
+    return 1;
 }
 

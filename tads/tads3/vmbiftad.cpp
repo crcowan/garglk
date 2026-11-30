@@ -21,8 +21,15 @@ Modified
 */
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
+
+extern "C" {
+uint32_t fab_tads_restart_epoch = 0;
+uint32_t fab_tads_restore_epoch = 0;
+uint32_t fab_tads_undo_epoch = 0;
+}
 
 #include "t3std.h"
 #include "os.h"
@@ -2859,6 +2866,7 @@ void CVmBifTADS::undo(VMG_ uint argc)
     {
         /* undo to the savepoint */
         G_undo->undo_to_savept(vmg0_);
+        fab_tads_undo_epoch++;
 
         /* tell the caller that we succeeded */
         retval_true(vmg0_);
@@ -3004,6 +3012,8 @@ void CVmBifTADS::restore(VMG_ uint argc)
     }
     err_end;
 
+    fab_tads_restore_epoch++;
+
     /* discard arguments */
     G_stk->discard(argc);
 
@@ -3021,6 +3031,7 @@ void CVmBifTADS::restart(VMG_ uint argc)
 
     /* reset the VM to the image file's initial state */
     CVmSaveFile::reset(vmg0_);
+    fab_tads_restart_epoch++;
 
     /* no return value */
     retval_nil(vmg0_);

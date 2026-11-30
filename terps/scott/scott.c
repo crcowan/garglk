@@ -42,9 +42,12 @@
 
 #include "glk.h"
 #include "glkstart.h"
+#include "fab_telemetry.h"
 
 #include "bsd.h"
 #include "scott.h"
+
+static uint32_t fab_scott_restore_epoch = 0;
 
 #ifdef __GNUC__
 __attribute__((__format__(__printf__, 2, 3)))
@@ -597,6 +600,7 @@ static void LoadGame(void)
 		sscanf(buf, "%hd\n",&lo);
 		Items[ct].Location=(unsigned char)lo;
 	}
+	fab_scott_restore_epoch++;
 }
 
 static int GetInput(int *vb, int *no)
@@ -1408,4 +1412,71 @@ Distributed under the GNU software license\n\n");
 			}
 		}
 	}
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+	static const char *const dir_names[6] = { "n", "s", "e", "w", "u", "d" };
+	if(out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+		return 0;
+
+	out->capabilities = FAB_CAP_EPOCH_COUNTS;
+	out->restart_epoch = 0;
+	out->restore_epoch = fab_scott_restore_epoch;
+	out->undo_epoch = 0;
+	out->room_id = -1;
+	out->room_key[0] = '\0';
+	out->room_name[0] = '\0';
+	out->exits_hint[0] = '\0';
+
+	if(Rooms != NULL && MyLoc >= 0 && MyLoc <= GameHeader.NumRooms)
+	{
+		out->capabilities |= FAB_CAP_ROOM_ID;
+		out->room_id = (int32_t)MyLoc;
+		snprintf(out->room_key, sizeof(out->room_key), "scott:%hd", MyLoc);
+
+		const char *raw_text = Rooms[MyLoc].Text;
+		if(raw_text != NULL)
+		{
+			size_t len = 0;
+			while(raw_text[len] != '\0' && raw_text[len] != '\n' && raw_text[len] != '\r' &&
+			      len + 1 < sizeof(out->room_name))
+			{
+				out->room_name[len] = raw_text[len];
+				len++;
+			}
+			out->room_name[len] = '\0';
+			if(len > 0)
+				out->capabilities |= FAB_CAP_ROOM_NAME;
+		}
+
+		size_t pos = 0;
+		for(int i = 0; i < 6; i++)
+		{
+			short dest = Rooms[MyLoc].Exits[i];
+			if(dest > 0 && dest <= GameHeader.NumRooms)
+			{
+				int written = snprintf(
+					out->exits_hint + pos,
+					sizeof(out->exits_hint) - pos,
+					"%s%s=%hd",
+					pos > 0 ? "," : "",
+					dir_names[i],
+					dest
+				);
+				if(written > 0 && pos + (size_t)written < sizeof(out->exits_hint))
+				{
+					pos += (size_t)written;
+				}
+				else
+				{
+					break;
+				}
+			}
+		}
+		if(pos > 0)
+			out->capabilities |= FAB_CAP_EXITS;
+	}
+	return 1;
 }

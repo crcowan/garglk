@@ -39,7 +39,11 @@
 #ifdef GLK
 #include "glk.h"
 #include "glkio.h"
+#include "fab_telemetry.h"
 #endif
+
+static uint32_t fab_alan2_restart_epoch = 0;
+extern uint32_t fab_alan2_restore_epoch;
 
 /* PUBLIC DATA */
 
@@ -1887,7 +1891,8 @@ void run(void)
 {
   openFiles();
 
-  setjmp(restart_label);	/* Return here if he wanted to restart */
+  if (setjmp(restart_label) != 0)	/* Return here if he wanted to restart */
+    fab_alan2_restart_epoch++;
 
   init();			/* Load, initialise and start the adventure */
 
@@ -1907,4 +1912,32 @@ void run(void)
       movactor();
   }
 }
+
+#ifdef GLK
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+  if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+    return 0;
+
+  out->capabilities = FAB_CAP_EPOCH_COUNTS;
+  out->restart_epoch = fab_alan2_restart_epoch;
+  out->restore_epoch = fab_alan2_restore_epoch;
+  out->undo_epoch = 0;
+  out->room_id = -1;
+  out->room_key[0] = '\0';
+  out->room_name[0] = '\0';
+  out->exits_hint[0] = '\0';
+
+  if (acts != NULL && ACTMAX >= ACTMIN) {
+    int loc_id = (int)where(HERO);
+    if (loc_id >= LOCMIN && loc_id <= LOCMAX) {
+      out->capabilities |= FAB_CAP_ROOM_ID;
+      out->room_id = (int32_t)loc_id;
+      snprintf(out->room_key, sizeof(out->room_key), "alan2:%d", loc_id);
+    }
+  }
+  return 1;
+}
+#endif
 

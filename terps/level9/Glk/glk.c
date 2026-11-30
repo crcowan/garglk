@@ -43,6 +43,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <stdint.h>
+
+extern uint32_t fab_level9_restart_epoch;
 #include <stddef.h>
 
 #include "level9.h"
@@ -6574,7 +6577,10 @@ gln_main (void)
                                  " state is unrecoverable.  Sorry.\n");
 
           if (gln_confirm ("\nDo you want to restart? [Y or N] "))
-            gln_stop_reason = STOP_RESTART;
+            {
+              gln_stop_reason = STOP_RESTART;
+              fab_level9_restart_epoch++;
+            }
           else
             gln_stop_reason = STOP_EXIT;
         }

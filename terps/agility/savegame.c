@@ -18,6 +18,8 @@
 #define DEBUG_SAVE_SIZE 0
 
 long state_size;
+uint32_t fab_agility_restart_epoch = 0;
+uint32_t fab_agility_restore_epoch = 0;
 
 
 /*-------------------------------------------------------------------*/
@@ -397,12 +399,14 @@ rbool loadgame(void)
   rfree(gs);
   set_statline();
   look_room();
+  fab_agility_restore_epoch++;
   return 1;
 }
 
 void restart_game(void)
 {
   putstate(restart_state);
+  fab_agility_restart_epoch++;
   agt_clrscr();	
   set_statline();
   do_look=do_autoverb=1;

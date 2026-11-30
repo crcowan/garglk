@@ -2,6 +2,7 @@
 // Interpreter engine.
 
 #include "git.h"
+#include "fab_telemetry.h"
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
@@ -13,6 +14,10 @@
 // Global variables
 
 git_sint32* gStackPointer;
+
+static uint32_t fab_git_restart_epoch = 0;
+static uint32_t fab_git_restore_epoch = 0;
+static uint32_t fab_git_undo_epoch = 0;
 
 #ifdef USE_DIRECT_THREADING
 Opcode* gOpcodeTable;
@@ -501,6 +506,7 @@ finish_undo_stub:
     do_restoreundo:
         if (restoreUndo (base, protectPos, protectSize) == 0)
         {
+            fab_git_undo_epoch++;
             sp = gStackPointer;
             S1 = -1;
             goto do_pop_call_stub;
@@ -545,6 +551,7 @@ finish_save_stub:
         if (ioMode == IO_GLK
          && restoreFromFile (base, L1, protectPos, protectSize) == 0)
         {
+            fab_git_restore_epoch++;
             sp = gStackPointer;
             S1 = -1;
             goto do_pop_call_stub;
@@ -1166,6 +1173,7 @@ do_tailcall:
         goto finished;
         
     do_restart:
+        fab_git_restart_epoch++;
         // Reset game memory to its initial state.
         resetMemory(protectPos, protectSize);
 
@@ -1475,4 +1483,20 @@ finished:
 
     free (base);
     shutdownCompiler();
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+    if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+        return 0;
+    out->capabilities = FAB_CAP_EPOCH_COUNTS;
+    out->restart_epoch = fab_git_restart_epoch;
+    out->restore_epoch = fab_git_restore_epoch;
+    out->undo_epoch = fab_git_undo_epoch;
+    out->room_id = -1;
+    out->room_key[0] = '\0';
+    out->room_name[0] = '\0';
+    out->exits_hint[0] = '\0';
+    return 1;
 }

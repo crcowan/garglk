@@ -33,6 +33,10 @@
 #include "scprotos.h"
 #include "scgamest.h"
 
+sc_uint fab_scare_restart_epoch = 0;
+sc_uint fab_scare_restore_epoch = 0;
+sc_uint fab_scare_undo_epoch = 0;
+
 
 /* Assorted definitions and constants. */
 enum { LINE_BUFFER_SIZE = 256 };
@@ -1565,6 +1569,8 @@ run_restart_handler (sc_gameref_t game)
   sc_gameref_t new_game;
   sc_var_setref_t new_vars;
 
+  fab_scare_restart_epoch++;
+
   /*
    * Create a fresh set of variables from the current game properties,
    * then a new game using these variables and existing properties and
@@ -1874,6 +1880,7 @@ run_restore_common (sc_gameref_t game,
                     : ser_load_game_prompted (game);
   if (status)
     {
+      fab_scare_restore_epoch++;
       /* Loading a game clears is_running -- restore it here. */
       game->is_running = is_running;
 
@@ -1941,6 +1948,7 @@ run_undo (sc_gameref_t game)
 
       /* Bring resources into line with the revised game. */
       res_sync_resources (game);
+      fab_scare_undo_epoch++;
       return TRUE;
     }
 

@@ -33,6 +33,12 @@
 #include <string.h>
 
 #include "scare.h"
+#include "fab_telemetry.h"
+
+extern sc_uint fab_scare_restart_epoch;
+extern sc_uint fab_scare_restore_epoch;
+extern sc_uint fab_scare_undo_epoch;
+extern sc_int fab_scare_get_player_room_id (sc_game game);
 #include "glk.h"
 
 #include "scprotos.h" /* for SCARE_VERSION */
@@ -3724,3 +3730,38 @@ winglk_startup_code (const char *cmdline)
                            enable_debugger, stable_random, locale);
 }
 #endif /* _WIN32 */
+
+__attribute__((visibility("default")))
+int
+fab_read_mapper_state (FabMapperTelemetry *out)
+{
+  if (out == NULL || out->struct_size < sizeof (FabMapperTelemetry))
+    return 0;
+
+  out->capabilities = FAB_CAP_EPOCH_COUNTS;
+  out->restart_epoch = (uint32_t) fab_scare_restart_epoch;
+  out->restore_epoch = (uint32_t) fab_scare_restore_epoch;
+  out->undo_epoch = (uint32_t) fab_scare_undo_epoch;
+  out->room_id = -1;
+  out->room_key[0] = '\0';
+  out->room_name[0] = '\0';
+  out->exits_hint[0] = '\0';
+
+  if (gsc_game != NULL)
+    {
+      sc_int room_idx = fab_scare_get_player_room_id (gsc_game);
+      if (room_idx >= 0)
+        {
+          const sc_char *room_name = sc_get_game_room (gsc_game);
+          out->capabilities |= FAB_CAP_ROOM_ID;
+          out->room_id = (int32_t) room_idx;
+          snprintf (out->room_key, sizeof (out->room_key), "scare:%ld", (long) room_idx);
+          if (room_name != NULL && room_name[0] != '\0')
+            {
+              out->capabilities |= FAB_CAP_ROOM_NAME;
+              snprintf (out->room_name, sizeof (out->room_name), "%s", room_name);
+            }
+        }
+    }
+  return 1;
+}

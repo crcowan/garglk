@@ -6,7 +6,10 @@
 
 \*----------------------------------------------------------------------*/
 
+#include <stdint.h>
 #include "save.h"
+
+uint32_t fab_alan3_restore_epoch = 0;
 
 #include "current.h"
 #include "lists.h"
@@ -364,4 +367,5 @@ void restore(void)
   restoreGame(saveFile);
 
   fclose(saveFile);
+  fab_alan3_restore_epoch++;
 }

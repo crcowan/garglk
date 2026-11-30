@@ -827,6 +827,15 @@ sc_get_game_max_score (sc_game game)
   return retval;
 }
 
+sc_int
+fab_scare_get_player_room_id (sc_game game)
+{
+  const sc_gameref_t game_ = game;
+  if (!game_ || !gs_is_game_valid (game_))
+    return -1;
+  return gs_playerroom (game_);
+}
+
 const sc_char *
 sc_get_game_room (sc_game game)
 {

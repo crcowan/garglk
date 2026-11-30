@@ -66,8 +66,13 @@
 
 
 #include <ctype.h>
+#include <stdio.h>
 #include "agility.h"
 #include "interp.h"
+#include "fab_telemetry.h"
+
+extern uint32_t fab_agility_restart_epoch;
+extern uint32_t fab_agility_restore_epoch;
 
 /*   The following are AGT 'purity' flags; they turn off features of */
 /* my interpreter that are not fully consistent with the original AGT */
@@ -933,6 +938,58 @@ void run_game(fc_type fc)
     close_game();
   } while (doing_restore==3);
   release_file_context(&fc);
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+  static const char *const dir_names[12] = {
+    "n", "s", "e", "w", "ne", "nw", "se", "sw", "u", "d", "in", "out"
+  };
+  if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+    return 0;
+
+  out->capabilities = FAB_CAP_EPOCH_COUNTS;
+  out->restart_epoch = fab_agility_restart_epoch;
+  out->restore_epoch = fab_agility_restore_epoch;
+  out->undo_epoch = 0;
+  out->room_id = -1;
+  out->room_key[0] = '\0';
+  out->room_name[0] = '\0';
+  out->exits_hint[0] = '\0';
+
+  if (room != NULL && loc >= 0 && first_room >= 0 && maxroom >= first_room && loc <= (maxroom - first_room)) {
+    out->capabilities |= FAB_CAP_ROOM_ID;
+    out->room_id = (int32_t)loc;
+    snprintf(out->room_key, sizeof(out->room_key), "agt:%d", (int)loc);
+    if (room[loc].name != NULL && room[loc].name[0] != '\0') {
+      out->capabilities |= FAB_CAP_ROOM_NAME;
+      snprintf(out->room_name, sizeof(out->room_name), "%s", room[loc].name);
+    }
+    size_t pos = 0;
+    for (int i = 0; i < 12; i++) {
+      integer raw_dest = room[loc].path[i];
+      if (raw_dest >= first_room && raw_dest <= maxroom) {
+        int dest_idx = (int)(raw_dest - first_room);
+        int written = snprintf(
+          out->exits_hint + pos,
+          sizeof(out->exits_hint) - pos,
+          "%s%s=%d",
+          pos > 0 ? "," : "",
+          dir_names[i],
+          dest_idx
+        );
+        if (written > 0 && pos + (size_t)written < sizeof(out->exits_hint)) {
+          pos += (size_t)written;
+        } else {
+          break;
+        }
+      }
+    }
+    if (pos > 0)
+      out->capabilities |= FAB_CAP_EXITS;
+  }
+  return 1;
 }
 
 

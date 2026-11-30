@@ -1,9 +1,12 @@
 #ifndef ZTERP_OBJECTS_H
 #define ZTERP_OBJECTS_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 void print_object(uint16_t, void (*)(uint8_t));
+bool bocfel_read_object_name_safe(uint16_t obj, char *buf, size_t buf_len);
 
 void zget_sibling(void);
 void zget_child(void);

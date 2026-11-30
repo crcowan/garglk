@@ -9,7 +9,11 @@
 */
 
 
+#include <stdint.h>
 #include "heheader.h"
+
+extern uint32_t fab_hugo_restart_epoch;
+extern uint32_t fab_hugo_restore_epoch;
 
 /* Function prototypes: */
 int GetVal(void);               /* from heexpr.c */
@@ -1208,6 +1212,8 @@ int RunRestart()
 		undoinvalid = 1;
 	}
 
+	fab_hugo_restart_epoch++;
+
 	return 1;
 
 RestartError:
@@ -1372,6 +1378,8 @@ int RunRestore()
 #endif
 
 	game_reset = true;
+
+	fab_hugo_restore_epoch++;
 
 	return (1);
 

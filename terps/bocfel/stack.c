@@ -34,6 +34,9 @@
 #include "util.h"
 #include "zterp.h"
 
+extern uint32_t fab_bocfel_restore_epoch;
+extern uint32_t fab_bocfel_undo_epoch;
+
 struct call_frame
 {
   uint32_t pc;
@@ -736,6 +739,9 @@ bool pop_save(enum save_type type, long i)
   /* §6.1.2: Flags 2 should be preserved. */
   store_word(0x10, flags2);
 
+  if(type == SAVE_GAME) fab_bocfel_undo_epoch++;
+  else if(type == SAVE_USER) fab_bocfel_restore_epoch++;
+
   return true;
 }
 
@@ -1247,6 +1253,8 @@ bool do_restore(bool is_meta)
 
     /* Redraw the status line in games that use one. */
     if(zversion <= 3) zshow_status();
+
+    fab_bocfel_restore_epoch++;
   }
 
   return success;

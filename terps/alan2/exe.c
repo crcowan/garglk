@@ -6,7 +6,10 @@
 
 \*----------------------------------------------------------------------*/
 
+#include <stdint.h>
 #include "types.h"
+
+uint32_t fab_alan2_restore_epoch = 0;
 
 #include "glk.h"
 
@@ -1721,6 +1724,7 @@ glk_fileref_destroy(fref);
     tmp = fread((void *)&scores[i], sizeof(Aword), 1, savfil);
 
   fclose(savfil);
+  fab_alan2_restore_epoch++;
 }
 
 

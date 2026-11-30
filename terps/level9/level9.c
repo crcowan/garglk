@@ -44,6 +44,10 @@
 #include <time.h>
 
 #include "level9.h"
+#include "fab_telemetry.h"
+
+uint32_t fab_level9_restart_epoch = 0;
+static uint32_t fab_level9_restore_epoch = 0;
 
 /* #define L9DEBUG */
 /* #define CODEFOLLOW */
@@ -2058,12 +2062,14 @@ void NormalRestore(void)
 			printstring("\rGame restored.\r");
 			memset(workspace.listarea,0,LISTAREASIZE);
 			memmove(workspace.vartable,&temp,V1FILESIZE);
+			fab_level9_restore_epoch++;
 		}
 		else if (CheckFile(&temp))
 		{
 			printstring("\rGame restored.\r");
 			/* only copy in workspace */
 			memmove(workspace.vartable,temp.vartable,sizeof(SaveStruct));
+			fab_level9_restore_epoch++;
 		}
 		else
 		{
@@ -2085,6 +2091,7 @@ void restore(void)
 			/* only copy in workspace */
 			memset(workspace.listarea,0,LISTAREASIZE);
 			memmove(workspace.vartable,&temp,V1FILESIZE);
+			fab_level9_restore_epoch++;
 		}
 		else if (CheckFile(&temp))
 		{
@@ -2092,6 +2099,7 @@ void restore(void)
 			/* full restore */
 			memmove(&workspace,&temp,sizeof(GameState));
 			codeptr=acodeptr+workspace.codeptr;
+			fab_level9_restore_epoch++;
 		}
 		else
 		{
@@ -3957,6 +3965,7 @@ void RestoreGame(char* filename)
 			/* only copy in workspace */
 			memset(workspace.listarea,0,LISTAREASIZE);
 			memmove(workspace.vartable,&temp,V1FILESIZE);
+			fab_level9_restore_epoch++;
 		}
 		else if (CheckFile(&temp))
 		{
@@ -3964,11 +3973,28 @@ void RestoreGame(char* filename)
 			/* full restore */
 			memmove(&workspace,&temp,sizeof(GameState));
 			codeptr=acodeptr+workspace.codeptr;
+			fab_level9_restore_epoch++;
 		}
 		else
 			printstring("\rSorry, unrecognised format. Unable to restore\r");
 	}
 	else
 		printstring("\rUnable to restore game.\r");
+}
+
+__attribute__((visibility("default")))
+int fab_read_mapper_state(FabMapperTelemetry *out)
+{
+	if (out == NULL || out->struct_size < sizeof(FabMapperTelemetry))
+		return 0;
+	out->capabilities = FAB_CAP_EPOCH_COUNTS;
+	out->restart_epoch = fab_level9_restart_epoch;
+	out->restore_epoch = fab_level9_restore_epoch;
+	out->undo_epoch = 0;
+	out->room_id = -1;
+	out->room_key[0] = '\0';
+	out->room_name[0] = '\0';
+	out->exits_hint[0] = '\0';
+	return 1;
 }
 

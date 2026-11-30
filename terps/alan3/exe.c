@@ -10,6 +10,9 @@
 
 /* IMPORTS */
 #include <time.h>
+#include <stdint.h>
+
+uint32_t fab_alan3_undo_epoch = 0;
 
 #include "types.h"
 #include "sysdep.h"
@@ -220,6 +223,7 @@ void undo(void) {
     forgetGameState();
     if (anySavedState()) {
         recallGameState();
+        fab_alan3_undo_epoch++;
         sayUndoneCommand(recreatePlayerCommand());
     } else {
         printMessage(M_NO_UNDO);
